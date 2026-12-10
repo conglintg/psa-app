@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+html_code = """<!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Chấm PSA" />
-  <title>Chấm PSA - Ghi Nối Tiếp Google Sheets</title>
+  <title>Chấm PSA - Quản Lý Phí Chấm & Tiền Công</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     :root {
@@ -107,7 +107,7 @@
             <span id="syncText">Chưa nối Sheet</span>
           </span>
         </div>
-        <p class="text-xs text-gray-500 mt-0.5">Chế độ ghi nối tiếp vào cuối bảng</p>
+        <p class="text-xs text-gray-500 mt-0.5">Phí chấm PSA + Tiền công • Ghi nối tiếp</p>
       </div>
       <div class="flex items-center gap-2">
         <button type="button" onclick="toggleCurrency()" id="currencyBtn" class="px-3 py-1.5 rounded-full bg-blue-600 text-white text-xs font-bold shadow-sm active:scale-95 transition">
@@ -132,19 +132,19 @@
           <div class="text-[11px] text-gray-500 mt-0.5" id="statCustomers">0 khách hàng</div>
         </div>
         <div class="ios-card p-3.5">
-          <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Doanh thu khách</div>
-          <div class="text-xl font-extrabold text-blue-600 mt-0.5 truncate" id="statRevenue">¥0</div>
-          <div class="text-[11px] text-gray-500 mt-0.5">Tổng giá thu</div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Tổng phí chấm PSA</div>
+          <div class="text-xl font-extrabold text-orange-600 mt-0.5 truncate" id="statPsaFee">¥0</div>
+          <div class="text-[11px] text-gray-500 mt-0.5">Cột F (Giá tiền)</div>
         </div>
         <div class="ios-card p-3.5">
-          <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Chi phí PSA</div>
-          <div class="text-xl font-extrabold text-orange-600 mt-0.5 truncate" id="statCost">¥0</div>
-          <div class="text-[11px] text-gray-500 mt-0.5">Phí chấm + phụ phí</div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Tổng tiền công</div>
+          <div class="text-xl font-extrabold text-emerald-600 mt-0.5 truncate" id="statLabor">¥0</div>
+          <div class="text-[11px] text-gray-500 mt-0.5">Cột G (Tiền công)</div>
         </div>
         <div class="ios-card p-3.5">
-          <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Lợi nhuận ròng</div>
-          <div class="text-xl font-extrabold text-emerald-600 mt-0.5 truncate" id="statProfit">¥0</div>
-          <div class="text-[11px] text-gray-500 mt-0.5" id="statMargin">Tỷ suất 0%</div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Tổng thu khách</div>
+          <div class="text-xl font-extrabold text-blue-600 mt-0.5 truncate" id="statGrandTotal">¥0</div>
+          <div class="text-[11px] text-gray-500 mt-0.5">Phí chấm + Tiền công</div>
         </div>
       </div>
 
@@ -170,7 +170,7 @@
       <div class="ios-card p-4">
         <div class="mb-3">
           <h2 class="text-base font-bold text-gray-900">Thống kê theo Khách hàng</h2>
-          <p class="text-xs text-gray-500">Tổng hợp số lượng thẻ, giá thu và phí từng khách</p>
+          <p class="text-xs text-gray-500">Tổng hợp số lượng thẻ, phí chấm PSA và tiền công từng khách</p>
         </div>
         <div id="customerSummaryList" class="space-y-2.5"></div>
       </div>
@@ -179,7 +179,7 @@
         <div class="flex items-center justify-between mb-3">
           <div>
             <h2 class="text-base font-bold text-gray-900">Quản lý Đợt gửi (Batch)</h2>
-            <p class="text-xs text-gray-500">Phí ship / bảo hiểm đợt gửi tự chia đều cho từng thẻ</p>
+            <p class="text-xs text-gray-500">Phân nhóm các lần gửi thẻ PSA</p>
           </div>
           <button type="button" onclick="openBatchModal()" class="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-600 text-xs font-bold active:scale-95">+ Đợt mới</button>
         </div>
@@ -193,7 +193,7 @@
         <div>
           <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-700 mb-1">Chế độ Ghi nối tiếp (Append)</span>
           <h2 class="text-base font-bold text-gray-900">Tự động nối thêm dòng vào Sheet</h2>
-          <p class="text-xs text-gray-500 mt-0.5">Mỗi thẻ mới nhập sẽ được nối thẳng xuống dòng trống cuối cùng của file <b>Chấm PSA</b>, <b>không xóa dữ liệu cũ</b>.</p>
+          <p class="text-xs text-gray-500 mt-0.5">Mỗi thẻ mới nhập sẽ được nối thẳng xuống dòng trống cuối cùng của file <b>Chấm PSA</b> (Cột F: Phí chấm PSA, Cột G: Tiền công), <b>không xóa dữ liệu cũ</b>.</p>
         </div>
 
         <div class="space-y-2">
@@ -317,12 +317,12 @@
 
           <div class="grid grid-cols-2 gap-2.5">
             <div>
-              <label class="block text-xs font-semibold text-gray-500 mb-1">Giá tiền thu (JPY)</label>
-              <input type="number" id="fieldPrice" min="0" step="100" value="6000" required class="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 font-bold text-blue-600" />
+              <label class="block text-xs font-semibold text-gray-500 mb-1">Phí chấm PSA / Cột F (JPY)</label>
+              <input type="number" id="fieldPrice" min="0" step="100" value="6000" required class="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 font-bold text-orange-600" />
             </div>
             <div>
-              <label class="block text-xs font-semibold text-gray-500 mb-1">Phí PSA gốc (JPY)</label>
-              <input type="number" id="fieldFee" min="0" step="100" value="1500" required class="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 font-bold text-orange-600" />
+              <label class="block text-xs font-semibold text-gray-500 mb-1">Tiền công / Cột G (JPY)</label>
+              <input type="number" id="fieldFee" min="0" step="100" value="1500" required class="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 font-bold text-emerald-600" />
             </div>
           </div>
 
@@ -375,8 +375,8 @@
           <input type="text" id="batchNameInput" placeholder="VD: Đợt tháng 11/2026" class="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-200" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-gray-500 mb-1">Phí ship / bảo hiểm chung (JPY)</label>
-          <input type="number" id="batchExtraFeeInput" value="0" class="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-200" />
+          <label class="block text-xs font-semibold text-gray-500 mb-1">Ghi chú đợt gửi</label>
+          <input type="text" id="batchNoteInput" placeholder="VD: Gửi PSA Japan tháng 11" class="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-200" />
         </div>
       </div>
       <button type="button" onclick="saveBatch()" class="w-full py-3 rounded-xl bg-blue-600 text-white font-bold text-sm">Lưu đợt gửi</button>
@@ -392,7 +392,7 @@
         <h3 class="text-base font-bold">Mã Google Apps Script (Ghi nối tiếp - Append)</h3>
         <button type="button" onclick="closeScriptModal()" class="text-sm text-gray-500">Đóng</button>
       </div>
-      <p class="text-xs text-gray-600">Mã này tìm dòng trống cuối cùng trong file <b>Chấm PSA</b> và nối tiếp dữ liệu mới vào bên dưới, không bao giờ xóa dữ liệu cũ.</p>
+      <p class="text-xs text-gray-600">Ghi nối tiếp xuống dòng cuối cùng của <b>Chấm PSA</b>: Cột F (<b>Giá tiền</b>) = Phí chấm PSA, Cột G (<b>phí</b>) = Tiền công.</p>
       <pre id="appsScriptCodeBlock" class="bg-gray-900 text-emerald-300 p-3 rounded-xl text-[11px] overflow-x-auto leading-relaxed">function doPost(e) {
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -408,14 +408,13 @@
         r[1] || 1,  // C: Số lượng
         r[3] || "", // D: Ngày giờ
         goiCham,    // E: Gói chấm/ngày
-        r[5] || 0,  // F: Giá tiền
-        r[7] || 0,  // G: phí
+        r[5] || 0,  // F: Giá tiền (Phí chấm PSA)
+        r[7] || 0,  // G: phí (Tiền công)
         r[6] || ""  // H: Tình trạng đơn hàng
       ];
     });
 
     if (formattedRows.length > 0) {
-      // Ghi nối tiếp ngay sau dòng cuối cùng đang có dữ liệu (tối thiểu từ dòng 3)
       var startRow = Math.max(sheet.getLastRow() + 1, 3);
       sheet.getRange(startRow, 1, formattedRows.length, 8).setValues(formattedRows);
     }
@@ -443,7 +442,7 @@
       autoSync: true,
       filter: 'ALL',
       batches: [
-        { id: 'batch_gsheet_1', name: 'Đợt 1 (Google Sheets)', extraFee: 0 }
+        { id: 'batch_gsheet_1', name: 'Đợt 1 (Google Sheets)', note: '' }
       ],
       cards: []
     };
@@ -527,19 +526,19 @@
     function formatCardRow(c) {
       const batch = state.batches.find(b => b.id === c.batchId);
       const batchName = batch ? batch.name : 'Đợt 1';
-      const price = Number(c.price) || 0;
-      const fee = Number(c.fee) || 0;
-      const profit = price - fee;
+      const psaFee = Number(c.price) || 0; // Cột F: Phí chấm PSA
+      const labor = Number(c.fee) || 0;    // Cột G: Tiền công
+      const total = psaFee + labor;
       return [
         c.product || c.name || '',
         Number(c.qty || c.quantity) || 1,
         c.customer || '',
         c.date || '',
         c.days ? `${c.days} ngày` : (c.tier || '120 ngày'),
-        price,
+        psaFee,
         c.status || 'Đang chấm',
-        fee,
-        profit,
+        labor,
+        total,
         batchName
       ];
     }
@@ -560,7 +559,6 @@
       }
 
       updateSyncBadge('syncing');
-      // Reverse so older-entered items in the batch append in chronological order
       const orderedToAppend = [...unsentCards].reverse();
       const payload = {
         mode: 'append',
@@ -576,7 +574,6 @@
           body: JSON.stringify(payload)
         });
 
-        // Mark these cards as synced so they won't be duplicated next time
         const syncedIds = new Set(unsentCards.map(c => c.id));
         state.cards = state.cards.map(c => syncedIds.has(c.id) ? { ...c, syncedToSheet: true } : c);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -613,15 +610,6 @@
       document.getElementById('currencyBtn').textContent = state.currency === 'JPY' ? '¥ JPY' : '₫ VNĐ';
     }
 
-    function getBatchExtraPerCard(batchId) {
-      const batch = state.batches.find(b => b.id === batchId);
-      if (!batch || !batch.extraFee) return 0;
-      const totalCardsInBatch = state.cards
-        .filter(c => c.batchId === batchId)
-        .reduce((sum, c) => sum + (Number(c.qty || c.quantity) || 1), 0);
-      return totalCardsInBatch > 0 ? (Number(batch.extraFee) / totalCardsInBatch) : 0;
-    }
-
     function renderAll() {
       renderStats();
       renderCards();
@@ -631,31 +619,28 @@
 
     function renderStats() {
       let totalQty = 0;
-      let totalRev = 0;
-      let totalCost = 0;
+      let totalPsaFee = 0;
+      let totalLabor = 0;
       const customers = new Set();
 
       state.cards.forEach(c => {
         const qty = Number(c.qty || c.quantity) || 1;
-        const price = Number(c.price) || 0;
-        const fee = Number(c.fee) || 0;
-        const extraPerCard = getBatchExtraPerCard(c.batchId);
+        const psaFee = Number(c.price) || 0;
+        const labor = Number(c.fee) || 0;
 
         totalQty += qty;
-        totalRev += price;
-        totalCost += fee + (extraPerCard * qty);
+        totalPsaFee += psaFee;
+        totalLabor += labor;
         if (c.customer) customers.add(c.customer.trim());
       });
 
-      const profit = totalRev - totalCost;
-      const margin = totalRev > 0 ? Math.round((profit / totalRev) * 100) : 0;
+      const grandTotal = totalPsaFee + totalLabor;
 
       document.getElementById('statTotalCards').textContent = totalQty;
       document.getElementById('statCustomers').textContent = `${customers.size} khách • ${state.cards.length} dòng`;
-      document.getElementById('statRevenue').textContent = formatMoney(totalRev);
-      document.getElementById('statCost').textContent = formatMoney(totalCost);
-      document.getElementById('statProfit').textContent = formatMoney(profit);
-      document.getElementById('statMargin').textContent = `Tỷ suất ${margin}%`;
+      document.getElementById('statPsaFee').textContent = formatMoney(totalPsaFee);
+      document.getElementById('statLabor').textContent = formatMoney(totalLabor);
+      document.getElementById('statGrandTotal').textContent = formatMoney(grandTotal);
     }
 
     function setFilter(f) {
@@ -696,9 +681,9 @@
 
       listEl.innerHTML = filtered.map(c => {
         const qty = Number(c.qty || c.quantity) || 1;
-        const price = Number(c.price) || 0;
-        const fee = Number(c.fee) || 0;
-        const profit = price - fee;
+        const psaFee = Number(c.price) || 0;
+        const labor = Number(c.fee) || 0;
+        const total = psaFee + labor;
         const status = c.status || 'Đang chấm';
 
         let badgeClass = 'bg-amber-100 text-amber-800';
@@ -729,16 +714,16 @@
 
             <div class="grid grid-cols-3 gap-2 mt-2.5 pt-2.5 border-t border-gray-100 text-xs">
               <div>
-                <span class="text-[10px] text-gray-400 block">Giá thu</span>
-                <span class="font-bold text-blue-600">${formatMoney(price)}</span>
+                <span class="text-[10px] text-gray-400 block">Phí chấm PSA</span>
+                <span class="font-bold text-orange-600">${formatMoney(psaFee)}</span>
               </div>
               <div>
-                <span class="text-[10px] text-gray-400 block">Phí PSA</span>
-                <span class="font-bold text-orange-600">${formatMoney(fee)}</span>
+                <span class="text-[10px] text-gray-400 block">Tiền công</span>
+                <span class="font-bold text-emerald-600">+${formatMoney(labor)}</span>
               </div>
               <div class="text-right">
-                <span class="text-[10px] text-gray-400 block">Lợi nhuận</span>
-                <span class="font-bold ${profit >= 0 ? 'text-emerald-600' : 'text-red-600'}">${formatMoney(profit)}</span>
+                <span class="text-[10px] text-gray-400 block">Tổng thu</span>
+                <span class="font-bold text-blue-600">${formatMoney(total)}</span>
               </div>
             </div>
           </div>
@@ -750,10 +735,10 @@
       const map = {};
       state.cards.forEach(c => {
         const name = (c.customer || 'Khách lẻ').trim();
-        if (!map[name]) map[name] = { qty: 0, rev: 0, fee: 0, rows: 0 };
+        if (!map[name]) map[name] = { qty: 0, psaFee: 0, labor: 0, rows: 0 };
         map[name].qty += Number(c.qty || c.quantity) || 1;
-        map[name].rev += Number(c.price) || 0;
-        map[name].fee += Number(c.fee) || 0;
+        map[name].psaFee += Number(c.price) || 0;
+        map[name].labor += Number(c.fee) || 0;
         map[name].rows += 1;
       });
 
@@ -766,11 +751,11 @@
           <div class="p-3 rounded-xl bg-gray-50 flex items-center justify-between">
             <div>
               <div class="text-sm font-bold text-gray-900">${escapeHtml(name)}</div>
-              <div class="text-xs text-gray-500">${info.qty} thẻ (${info.rows} dòng) • Phí: ${formatMoney(info.fee)}</div>
+              <div class="text-xs text-gray-500">${info.qty} thẻ (${info.rows} dòng) • Công: <span class="text-emerald-600 font-semibold">${formatMoney(info.labor)}</span></div>
             </div>
             <div class="text-right">
-              <div class="text-sm font-extrabold text-blue-600">${formatMoney(info.rev)}</div>
-              <div class="text-[11px] font-semibold text-emerald-600">Lãi: ${formatMoney(info.rev - info.fee)}</div>
+              <div class="text-sm font-extrabold text-blue-600">${formatMoney(info.psaFee + info.labor)}</div>
+              <div class="text-[11px] text-orange-600">Phí PSA: ${formatMoney(info.psaFee)}</div>
             </div>
           </div>
         `).join('');
@@ -785,7 +770,7 @@
           <div class="p-3 rounded-xl bg-gray-50 flex items-center justify-between">
             <div>
               <div class="text-sm font-bold text-gray-900">${escapeHtml(b.name)}</div>
-              <div class="text-xs text-gray-500">${count} thẻ • Phụ phí chung: ${formatMoney(b.extraFee || 0)}</div>
+              <div class="text-xs text-gray-500">${count} thẻ ${b.note ? '• ' + escapeHtml(b.note) : ''}</div>
             </div>
           </div>
         `;
@@ -875,12 +860,12 @@
         if (idx !== -1) state.cards[idx] = cardData;
         showToast('Đã cập nhật trên App!');
         closeCardModal();
-        saveState(false); // Do not duplicate already-appended rows on edit
+        saveState(false);
       } else {
         state.cards.unshift(cardData);
         showToast('Đã thêm thẻ & chuẩn bị nối vào Sheet!');
         closeCardModal();
-        saveState(true); // Append this new card to Google Sheets
+        saveState(true);
       }
     }
 
@@ -908,10 +893,10 @@
       state.batches.push({
         id: 'batch_' + Date.now(),
         name,
-        extraFee: Number(document.getElementById('batchExtraFeeInput').value) || 0
+        note: document.getElementById('batchNoteInput').value.trim()
       });
       document.getElementById('batchNameInput').value = '';
-      document.getElementById('batchExtraFeeInput').value = 0;
+      document.getElementById('batchNoteInput').value = '';
       closeBatchModal();
       saveState(false);
       showToast('Đã tạo đợt gửi mới!');
@@ -960,7 +945,6 @@
         try {
           const data = JSON.parse(e.target.result);
           if (Array.isArray(data.cards)) {
-            // Mark imported backup cards as already on Sheet so they don't get duplicated
             const isFromSheetBackup = (data.source || '').includes('Sheet');
             state.cards = data.cards.map((c, i) => ({
               id: c.id || ('imp_' + i + '_' + Date.now()),
@@ -997,9 +981,9 @@
       const rows = state.cards.map(c => [
         c.customer, c.product, c.qty || 1, c.date, c.days, c.price, c.fee, c.status
       ]);
-      const csvContent = '\uFEFF' + [headers, ...rows]
+      const csvContent = '\\uFEFF' + [headers, ...rows]
         .map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
-        .join('\n');
+        .join('\\n');
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -1010,7 +994,7 @@
     function copyForSheets() {
       const rows = state.cards.map(c => [
         c.customer, c.product, c.qty || 1, c.date, c.days, c.price, c.fee, c.status
-      ].join('\t')).join('\n');
+      ].join('\\t')).join('\\n');
       navigator.clipboard.writeText(rows).then(() => showToast('Đã copy bảng! Mở Sheet và dán vào dòng cuối.'));
     }
 
@@ -1032,10 +1016,10 @@
 
     function escapeHtml(str) {
       return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/&/g, '&')
+        .replace(/</g, '<')
+        .replace(/>/g, '>')
+        .replace(/"/g, '"');
     }
 
     loadState();
@@ -1043,3 +1027,9 @@
   </script>
 </body>
 </html>
+"""
+
+with open("index.html", "w", encoding="utf-8") as f:
+    f.write(html_code)
+
+print("Updated index.html with Phí chấm PSA (Column F) + Tiền công (Column G)!")
