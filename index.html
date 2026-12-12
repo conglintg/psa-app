@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Chấm PSA" />
@@ -201,6 +201,11 @@
           <input type="url" id="webhookUrlInput" onchange="saveWebhookConfig()" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-xs font-mono focus:outline-none focus:border-emerald-500" />
         </div>
 
+        <div class="space-y-2">
+          <label class="block text-xs font-semibold text-gray-700">Mật khẩu (token) - phải giống SECRET trong script</label>
+          <input type="password" id="tokenInput" onchange="saveWebhookConfig()" placeholder="Mật khẩu bạn tự đặt" class="w-full px-3 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-xs font-mono focus:outline-none focus:border-emerald-500" />
+        </div>
+
         <div class="flex items-center justify-between py-2 px-3 rounded-xl bg-gray-50">
           <div>
             <div class="text-xs font-bold text-gray-800">Tự động đẩy thẻ mới lên Sheet</div>
@@ -396,45 +401,108 @@
         <button type="button" onclick="closeScriptModal()" class="text-sm text-gray-500">Đóng</button>
       </div>
       <p class="text-xs text-gray-600">Ghi nối tiếp 9 cột vào cuối file <b>Chấm PSA</b>: Cột F = Phí chấm PSA, Cột G = Tiền công, Cột H = Tình trạng, <b>Cột I = Đợt chấm</b>.</p>
-      <pre id="appsScriptCodeBlock" class="bg-gray-900 text-emerald-300 p-3 rounded-xl text-[11px] overflow-x-auto leading-relaxed">function doPost(e) {
-  try {
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = ss.getSheetByName("Sheet1") || ss.getSheets()[0];
-    var payload = JSON.parse(e.postData.contents);
-    var rows = payload.rows || [];
+      <pre id="appsScriptCodeBlock" class="bg-gray-900 text-emerald-300 p-3 rounded-xl text-[11px] overflow-x-auto leading-relaxed">// Chấm PSA - Ghi nối tiếp vào Google Sheet (10 cột A-J, có mật khẩu và chống trùng)
 
-    // Tự động đặt tiêu đề cột I là "Đợt chấm" nếu ô I1 đang trống
-    if (!sheet.getRange("I1").getValue()) {
-      sheet.getRange("I1").setValue("Đợt chấm");
+var SECRET = "doi-mat-khau-nay"; // TỰ ĐẶT mật khẩu. App phải nhập đúng y hệt (tab Đồng bộ &amp; Cài đặt)
+var SHEET_NAME = "Sheet1";       // Đổi nếu tab của bạn có tên khác
+var FIRST_DATA_ROW = 3;          // Dòng đầu tiên có dữ liệu (dòng 1-2 là tiêu đề)
+
+// Mở link /exec trên trình duyệt để kiểm tra script có chạy không
+function doGet() {
+  return jsonOut({ status: "ok", message: "Script đang chạy" });
+}
+
+function doPost(e) {
+  var lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(30000); // nếu có lần gửi khác đang chạy thì chờ, tránh ghi đè nhau
+
+    var payload = JSON.parse(e.postData.contents);
+    if (payload.token !== SECRET) {
+      return jsonOut({ status: "error", message: "Sai mật khẩu (token)" });
     }
 
-    var formattedRows = rows.map(function(r) {
-      var goiCham = String(r[4] || "").replace(/[^0-9]/g, "") || r[4];
-      return [
-        r[2] || "", // A: Khách hàng
-        r[0] || "", // B: Sản phẩm
-        r[1] || 1,  // C: Số lượng
-        r[3] || "", // D: Ngày giờ
-        goiCham,    // E: Gói chấm/ngày
-        r[5] || 0,  // F: Giá tiền (Phí chấm PSA)
-        r[7] || 0,  // G: phí (Tiền công)
-        r[6] || "", // H: Tình trạng đơn hàng
-        r[9] || ""  // I: Đợt chấm
-      ];
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName(SHEET_NAME) || ss.getSheets()[0];
+
+    if (!sheet.getRange("I1").getValue()) sheet.getRange("I1").setValue("Đợt chấm");
+    if (!sheet.getRange("J1").getValue()) sheet.getRange("J1").setValue("Mã thẻ");
+
+    // Tìm dòng cuối theo cột A (không bị lệch vì công thức ở cột khác)
+    var lastRow = lastRowOfColumnA(sheet);
+
+    // Các mã thẻ đã có ở cột J, để bỏ qua thẻ bị gửi lại
+    var known = {};
+    if (lastRow &gt;= FIRST_DATA_ROW) {
+      var ids = sheet.getRange(FIRST_DATA_ROW, 10, lastRow - FIRST_DATA_ROW + 1, 1).getValues();
+      ids.forEach(function (v) { if (v[0] !== "") known[String(v[0])] = true; });
+    }
+
+    var out = [];
+    var skipped = 0;
+    (payload.rows || []).forEach(function (r) {
+      var id = String(r[10] || "");
+      if (id &amp;&amp; known[id]) { skipped++; return; }
+      if (id) known[id] = true;
+      out.push([
+        r[2] || "",            // A: Khách hàng
+        r[0] || "",            // B: Sản phẩm
+        toNumber(r[1]) || 1,   // C: Số lượng (mặc định 1)
+        r[3] || "",            // D: Ngày giờ gửi
+        toNumber(r[4]),        // E: Gói chấm (số ngày)
+        toNumber(r[5]) || 0,   // F: Giá tiền (Phí chấm PSA)
+        toNumber(r[7]) || 0,   // G: phí (Tiền công)
+        r[6] || "",            // H: Tình trạng đơn hàng
+        r[9] || "",            // I: Đợt chấm
+        id                     // J: Mã thẻ (chống trùng)
+      ]);
     });
 
-    if (formattedRows.length > 0) {
-      var startRow = Math.max(sheet.getLastRow() + 1, 3);
-      sheet.getRange(startRow, 1, formattedRows.length, 9).setValues(formattedRows);
+    if (out.length &gt; 0) {
+      var startRow = Math.max(lastRow + 1, FIRST_DATA_ROW);
+
+      // Thêm dòng nếu Sheet sắp hết chỗ
+      var needed = startRow + out.length - 1;
+      if (needed &gt; sheet.getMaxRows()) {
+        sheet.insertRowsAfter(sheet.getMaxRows(), needed - sheet.getMaxRows());
+      }
+
+      // Giữ nguyên ngày giờ dạng chữ để Sheet không đọc nhầm ngày/tháng
+      // (không cần thì xóa dòng này)
+      sheet.getRange(startRow, 4, out.length, 1).setNumberFormat("@");
+
+      sheet.getRange(startRow, 1, out.length, 10).setValues(out);
     }
 
-    return ContentService.createTextOutput(JSON.stringify({ status: "success", appended: formattedRows.length }))
-      .setMimeType(ContentService.MimeType.JSON);
+    return jsonOut({ status: "success", appended: out.length, skipped: skipped });
   } catch (err) {
-    return ContentService.createTextOutput(JSON.stringify({ status: "error", message: err.toString() }))
-      .setMimeType(ContentService.MimeType.JSON);
+    return jsonOut({ status: "error", message: String(err) });
+  } finally {
+    if (lock.hasLock()) lock.releaseLock();
   }
-}</pre>
+}
+
+// Lấy số đầu tiên trong chuỗi: "120 ngày (Value Bulk)" -&gt; 120, "¥1,500" -&gt; 1500
+function toNumber(v) {
+  if (typeof v === "number") return v;
+  var s = String(v === undefined || v === null ? "" : v).replace(/,/g, "");
+  var m = s.match(/-?\d+(\.\d+)?/);
+  return m ? Number(m[0]) : "";
+}
+
+function lastRowOfColumnA(sheet) {
+  var values = sheet.getRange(1, 1, sheet.getMaxRows(), 1).getValues();
+  for (var i = values.length - 1; i &gt;= 0; i--) {
+    if (values[i][0] !== "") return i + 1;
+  }
+  return 0;
+}
+
+function jsonOut(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+</pre>
       <button type="button" onclick="copyScriptCode()" class="w-full py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm active:scale-95">Sao chép đoạn mã 9 cột này</button>
     </div>
   </div>
@@ -476,6 +544,7 @@
         state.activeBatchId = state.batches[state.batches.length - 1].id;
       }
       document.getElementById('webhookUrlInput').value = state.webhookUrl || '';
+      document.getElementById('tokenInput').value = state.token || '';
       document.getElementById('autoSyncToggle').checked = state.autoSync !== false;
       document.getElementById('exchangeRateInput').value = state.exchangeRate || 170;
       updateCurrencyBtn();
@@ -559,8 +628,31 @@
         c.status || 'Đang chấm',
         labor,
         total,
-        batchName // r[9] -> Cột I trên Sheet
+        batchName, // r[9] -> Cột I trên Sheet
+        c.id // r[10] -> Cột J: mã thẻ (chống trùng)
       ];
+    }
+
+    // Gửi lên Sheet và đọc phản hồi của script để biết có thật sự thành công không
+    async function postToSheet(url, payload) {
+      const options = {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      };
+      let res;
+      try {
+        res = await fetch(url, options);
+      } catch (e) {
+        // Không đọc được phản hồi: gửi lại kiểu no-cors. An toàn vì script bỏ qua mã thẻ đã có.
+        await fetch(url, { ...options, mode: 'no-cors' });
+        return { status: 'unknown' };
+      }
+      try {
+        return await res.json();
+      } catch (e) {
+        return { status: 'error', message: 'Link Webhook không trả kết quả đúng. Kiểm tra link /exec và quyền Anyone.' };
+      }
     }
 
     async function syncUnsentCards(isManual = false) {
@@ -582,17 +674,16 @@
       const orderedToAppend = [...unsentCards].reverse();
       const payload = {
         mode: 'append',
+        token: state.token || '',
         rows: orderedToAppend.map(formatCardRow),
         updatedAt: new Date().toISOString()
       };
 
       try {
-        await fetch(url, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload)
-        });
+        const result = await postToSheet(url, payload);
+        if (result.status === 'error') {
+          throw new Error(result.message || 'Script báo lỗi');
+        }
 
         const syncedIds = new Set(unsentCards.map(c => c.id));
         state.cards = state.cards.map(c => syncedIds.has(c.id) ? { ...c, syncedToSheet: true } : c);
@@ -973,6 +1064,7 @@
 
     function saveWebhookConfig() {
       state.webhookUrl = document.getElementById('webhookUrlInput').value.trim();
+      state.token = document.getElementById('tokenInput').value.trim();
       state.autoSync = document.getElementById('autoSyncToggle').checked;
       saveState(false);
       updateSyncBadge(state.webhookUrl ? 'ready' : 'disconnected');
@@ -986,7 +1078,7 @@
     }
 
     function exportJSON() {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify({ ...state, webhookUrl: '', token: '' }, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `cham_psa_backup_${new Date().toISOString().slice(0,10)}.json`;
@@ -1001,6 +1093,7 @@
         try {
           const data = JSON.parse(e.target.result);
           if (Array.isArray(data.cards)) {
+            if (state.cards.length && !confirm('Nhập file sẽ thay toàn bộ ' + state.cards.length + ' dòng đang có trên App. Tiếp tục?')) return;
             const isFromSheetBackup = (data.source || '').includes('Sheet');
             state.cards = data.cards.map((c, i) => ({
               id: c.id || ('imp_' + i + '_' + Date.now()),
