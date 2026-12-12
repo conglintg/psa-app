@@ -110,9 +110,6 @@
         <p class="text-xs text-gray-500 mt-0.5">Phí chấm PSA + Tiền công • Đẩy cột Đợt gửi</p>
       </div>
       <div class="flex items-center gap-2">
-        <button type="button" onclick="toggleCurrency()" id="currencyBtn" class="px-3 py-1.5 rounded-full bg-blue-600 text-white text-xs font-bold shadow-sm active:scale-95 transition">
-          ¥ JPY
-        </button>
         <button type="button" onclick="openCardModal()" class="w-9 h-9 rounded-full bg-gray-900 text-white flex items-center justify-center shadow-sm active:scale-95 transition" title="Thêm thẻ mới">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
         </button>
@@ -226,15 +223,6 @@
 
         <div id="lastSyncLog" class="text-[11px] text-gray-500 bg-gray-50 rounded-lg px-3 py-2">
           Trạng thái: Sẵn sàng ghi nối tiếp vào cuối Sheet.
-        </div>
-      </div>
-
-      <div class="ios-card p-4 space-y-3">
-        <h3 class="text-sm font-bold text-gray-900">Tỷ giá quy đổi (JPY → VNĐ)</h3>
-        <div class="flex items-center gap-2">
-          <span class="text-xs text-gray-500 whitespace-nowrap">1 JPY =</span>
-          <input type="number" id="exchangeRateInput" onchange="saveExchangeRate()" class="flex-1 px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-sm font-semibold" />
-          <span class="text-xs font-bold text-gray-700">VNĐ</span>
         </div>
       </div>
 
@@ -537,6 +525,7 @@ function jsonOut(obj) {
       } catch (e) {
         console.error('Load state error', e);
       }
+      state.currency = 'JPY';
       if (!state.batches || state.batches.length === 0) {
         state.batches = [{ id: 'batch_gsheet_1', name: 'Đợt 1 (Google Sheets)', note: '' }];
       }
@@ -546,7 +535,6 @@ function jsonOut(obj) {
       document.getElementById('webhookUrlInput').value = state.webhookUrl || '';
       document.getElementById('tokenInput').value = state.token || '';
       document.getElementById('autoSyncToggle').checked = state.autoSync !== false;
-      document.getElementById('exchangeRateInput').value = state.exchangeRate || 170;
       updateCurrencyBtn();
       updateUnsentBadge();
       updateSyncBadge(state.webhookUrl ? 'ready' : 'disconnected');
@@ -718,7 +706,8 @@ function jsonOut(obj) {
     }
 
     function updateCurrencyBtn() {
-      document.getElementById('currencyBtn').textContent = state.currency === 'JPY' ? '¥ JPY' : '₫ VNĐ';
+      const cb = document.getElementById('currencyBtn');
+      if (cb) cb.textContent = state.currency === 'JPY' ? '¥ JPY' : '₫ VNĐ';
     }
 
     function renderAll() {
