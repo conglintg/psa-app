@@ -739,15 +739,9 @@ function jsonOut(obj) {
         }
         const names = gone.slice(0, 5).map(c => c.product || 'thẻ').join(', ') + (gone.length > 5 ? '...' : '');
         const goneIds = new Set(gone.map(c => c.id));
-        if (confirm(`Sheet không còn ${gone.length} thẻ: ${names}\nXóa khỏi app?`)) {
-          state.cards = state.cards.filter(c => !goneIds.has(c.id));
-          saveState(false);
-          showToast(`Đã xóa ${gone.length} thẻ khỏi app`);
-        } else {
-          // Giữ lại: không theo dõi các thẻ này nữa để khỏi hỏi lại
-          state.cards = state.cards.map(c => goneIds.has(c.id) ? { ...c, sheetConfirmed: false } : c);
-          saveState(false);
-        }
+        state.cards = state.cards.filter(c => !goneIds.has(c.id));
+        saveState(false);
+        showToast(`Đã xóa ${gone.length} thẻ khỏi app: ${names}`);
       } finally {
         pullingFromSheet = false;
       }
