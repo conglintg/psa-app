@@ -93,6 +93,40 @@
       scrollbar-width: none;
     }
   </style>
+
+  <style id="apple-minimal">
+    :root{--bg:#f5f5f7;--ink:#1d1d1f;--ink2:#6e6e73;--ink3:#a1a1a6;--line:rgba(0,0,0,.08);--accent:#0071e3;--fill:rgba(118,118,128,.12)}
+    body{background:var(--bg)!important;color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue","Hiragino Sans",sans-serif;-webkit-font-smoothing:antialiased;letter-spacing:-.011em}
+    .ios-header{background:rgba(245,245,247,.72)!important;backdrop-filter:saturate(180%) blur(24px);-webkit-backdrop-filter:saturate(180%) blur(24px);border-bottom:.5px solid var(--line)!important}
+    .ios-header h1{font-size:30px!important;line-height:1.1;font-weight:700!important;letter-spacing:-.03em!important}
+    .ios-header p{display:none!important}
+    .ios-header button{background:var(--accent)!important;width:34px!important;height:34px!important}
+    #syncStatusPill{background:transparent!important;color:var(--ink2)!important;padding:0 4px!important;font-weight:500!important}
+    .ios-card{border-radius:18px!important;box-shadow:none!important}
+    .ios-tabbar{background:rgba(255,255,255,.78)!important;backdrop-filter:saturate(180%) blur(24px);-webkit-backdrop-filter:saturate(180%) blur(24px);border-top:.5px solid var(--line)!important}
+    .text-blue-600{color:var(--accent)!important}
+    .bg-blue-600,.bg-emerald-600{background-color:var(--accent)!important}
+    #statPsaFee,#statLabor,#statGrandTotal,#customerSummaryList .text-orange-600,#customerSummaryList .text-emerald-600,#customerSummaryList .text-blue-600{color:var(--ink)!important}
+    #searchInput{background:var(--fill)!important;border:none!important;border-radius:12px!important}
+    .bottom-sheet{background:var(--bg)!important;border-radius:22px 22px 0 0!important}
+    .bottom-sheet input:not([type=checkbox]),.bottom-sheet select,#tab-settings input:not([type=checkbox]):not([type=file]){background:var(--fill)!important;border:none!important;border-radius:10px!important}
+    #cardList{background:#fff;border-radius:18px;overflow:hidden}
+    #cardList>*{margin-top:0!important}
+    .am-row{display:flex;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:.5px solid var(--line);cursor:pointer}
+    .am-row:last-child{border-bottom:none}
+    .am-row:active{background:rgba(0,0,0,.04)}
+    .am-main{min-width:0;flex:1}
+    .am-title{font-size:16px;font-weight:600;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .am-days{font-size:12px;font-weight:400;color:var(--ink3);margin-left:6px}
+    .am-sub{font-size:13px;color:var(--ink2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .am-meta{font-size:12px;color:var(--ink2);margin-top:6px;display:flex;align-items:center;gap:6px}
+    .am-dot{width:7px;height:7px;border-radius:50%;background:#ff9500;flex-shrink:0}
+    .am-dot.green{background:#34c759}.am-dot.red{background:#ff3b30}.am-dot.blue{background:#007aff}
+    .am-sync{color:var(--ink3)}.am-sync.wait{color:#ff9500}
+    .am-side{text-align:right;flex-shrink:0}
+    .am-total{font-size:16px;font-weight:600}
+    .am-qty{font-size:12px;color:var(--ink3);margin-top:2px}
+  </style>
 </head>
 <body>
 
@@ -220,6 +254,8 @@
             Xem mã Script 9 cột
           </button>
         </div>
+
+        <button type="button" onclick="syncFromSheet(true)" class="w-full py-2.5 px-3 rounded-xl bg-gray-100 text-gray-800 text-xs font-bold active:scale-95 transition">Kiểm tra thẻ đã xóa trên Sheet</button>
 
         <div id="lastSyncLog" class="text-[11px] text-gray-500 bg-gray-50 rounded-lg px-3 py-2">
           Trạng thái: Sẵn sàng ghi nối tiếp vào cuối Sheet.
@@ -413,6 +449,11 @@ function doPost(e) {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var sheet = ss.getSheetByName(SHEET_NAME) || ss.getSheets()[0];
 
+    // App hỏi: Sheet đang có những mã thẻ nào? (để app tự xóa thẻ đã bị xóa trên Sheet)
+    if (payload.action === "list") {
+      return jsonOut({ status: "success", ids: listCardIds(sheet) });
+    }
+
     if (!sheet.getRange("I1").getValue()) sheet.getRange("I1").setValue("Đợt chấm");
     if (!sheet.getRange("J1").getValue()) sheet.getRange("J1").setValue("Mã thẻ");
 
@@ -468,6 +509,15 @@ function doPost(e) {
   } finally {
     if (lock.hasLock()) lock.releaseLock();
   }
+}
+
+function listCardIds(sheet) {
+  var last = lastRowOfColumnA(sheet);
+  if (last &lt; FIRST_DATA_ROW) return [];
+  var vals = sheet.getRange(FIRST_DATA_ROW, 10, last - FIRST_DATA_ROW + 1, 1).getValues();
+  var ids = [];
+  vals.forEach(function (v) { if (v[0] !== "") ids.push(String(v[0])); });
+  return ids;
 }
 
 // Lấy số đầu tiên trong chuỗi: "120 ngày (Value Bulk)" -&gt; 120, "¥1,500" -&gt; 1500
@@ -643,6 +693,66 @@ function jsonOut(obj) {
       }
     }
 
+    let pullingFromSheet = false;
+
+    // Hỏi Sheet đang có những mã thẻ nào. Thẻ đã từng lên Sheet mà nay không còn thì hỏi xóa khỏi app.
+    async function syncFromSheet(isManual = false) {
+      const url = (state.webhookUrl || '').trim();
+      if (!url) {
+        if (isManual) showToast('Vui lòng dán Webhook URL trước!');
+        return;
+      }
+      if (pullingFromSheet) return;
+      pullingFromSheet = true;
+      try {
+        const trackedAtStart = new Set(state.cards.filter(c => c.sheetConfirmed).map(c => c.id));
+        let data;
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'list', token: state.token || '' })
+          });
+          data = await res.json();
+        } catch (e) {
+          if (isManual) showToast('Không đọc được dữ liệu từ Sheet!');
+          return;
+        }
+        if (!data || data.status !== 'success' || !Array.isArray(data.ids)) {
+          if (isManual) showToast((data && data.message) || 'Hãy cập nhật script mới nhất rồi thử lại!');
+          return;
+        }
+        const inSheet = new Set(data.ids.map(String));
+        let changed = false;
+        state.cards = state.cards.map(c => {
+          if (inSheet.has(String(c.id)) && !c.sheetConfirmed) {
+            changed = true;
+            return { ...c, syncedToSheet: true, sheetConfirmed: true };
+          }
+          return c;
+        });
+        const gone = state.cards.filter(c => trackedAtStart.has(c.id) && !inSheet.has(String(c.id)));
+        if (gone.length === 0) {
+          if (changed) saveState(false);
+          if (isManual) showToast('App đã khớp với Sheet.');
+          return;
+        }
+        const names = gone.slice(0, 5).map(c => c.product || 'thẻ').join(', ') + (gone.length > 5 ? '...' : '');
+        const goneIds = new Set(gone.map(c => c.id));
+        if (confirm(`Sheet không còn ${gone.length} thẻ: ${names}\nXóa khỏi app?`)) {
+          state.cards = state.cards.filter(c => !goneIds.has(c.id));
+          saveState(false);
+          showToast(`Đã xóa ${gone.length} thẻ khỏi app`);
+        } else {
+          // Giữ lại: không theo dõi các thẻ này nữa để khỏi hỏi lại
+          state.cards = state.cards.map(c => goneIds.has(c.id) ? { ...c, sheetConfirmed: false } : c);
+          saveState(false);
+        }
+      } finally {
+        pullingFromSheet = false;
+      }
+    }
+
     async function syncUnsentCards(isManual = false) {
       const url = (state.webhookUrl || '').trim();
       if (!url) {
@@ -674,7 +784,7 @@ function jsonOut(obj) {
         }
 
         const syncedIds = new Set(unsentCards.map(c => c.id));
-        state.cards = state.cards.map(c => syncedIds.has(c.id) ? { ...c, syncedToSheet: true } : c);
+        state.cards = state.cards.map(c => syncedIds.has(c.id) ? { ...c, syncedToSheet: true, sheetConfirmed: c.sheetConfirmed || result.status === 'success' } : c);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         renderCards();
         updateUnsentBadge();
@@ -785,52 +895,22 @@ function jsonOut(obj) {
         const qty = Number(c.qty || c.quantity) || 1;
         const psaFee = Number(c.price) || 0;
         const labor = Number(c.fee) || 0;
-        const total = psaFee + labor;
         const status = c.status || 'Đang chấm';
         const batchName = getBatchName(c.batchId);
-
-        let badgeClass = 'bg-amber-100 text-amber-800';
-        if (status === 'Đã trả thẻ') badgeClass = 'bg-emerald-100 text-emerald-700';
-        else if (status === 'Chờ thanh toán') badgeClass = 'bg-red-100 text-red-700';
-        else if (status === 'Mới nhận thẻ') badgeClass = 'bg-blue-100 text-blue-700';
-
-        const syncTag = c.syncedToSheet
-          ? `<span class="text-[10px] font-semibold text-emerald-600">✓ Đã lên Sheet</span>`
-          : `<span class="text-[10px] font-semibold text-amber-600">• Chờ đẩy Sheet</span>`;
-
+        const dot = status === 'Đã trả thẻ' ? 'green' : status === 'Chờ thanh toán' ? 'red' : status === 'Mới nhận thẻ' ? 'blue' : '';
         return `
-          <div onclick="openCardModal('${c.id}')" class="ios-card p-3.5 active:scale-[0.99] transition cursor-pointer">
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <span class="px-2 py-0.5 rounded-md bg-gray-100 text-gray-800 text-[11px] font-bold truncate max-w-[120px]">${escapeHtml(c.customer || 'Khách lẻ')}</span>
-                  <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[10px] font-bold truncate max-w-[110px]">${escapeHtml(batchName)}</span>
-                  <span class="px-2 py-0.5 rounded-md ${badgeClass} text-[10px] font-bold">${escapeHtml(status)}</span>
-                </div>
-                <h3 class="text-sm font-bold text-gray-900 mt-1.5 truncate">${escapeHtml(c.product || '')} <span class="text-xs font-normal text-gray-400">(${escapeHtml(String(c.days || '120'))}d)</span></h3>
-              </div>
-              <div class="text-right shrink-0">
-                <div class="text-xs font-extrabold text-gray-900 bg-gray-100 px-2 py-0.5 rounded-lg inline-block">x${qty} thẻ</div>
-                <div class="mt-1">${syncTag}</div>
-              </div>
+          <div class="am-row" onclick="openCardModal('${c.id}')">
+            <div class="am-main">
+              <div class="am-title">${escapeHtml(c.product || '')}<span class="am-days">${escapeHtml(String(c.days || '120'))} ngày</span></div>
+              <div class="am-sub">${escapeHtml(c.customer || 'Khách lẻ')} · ${escapeHtml(batchName)}</div>
+              <div class="am-sub">Phí ${formatMoney(psaFee)} · Công ${formatMoney(labor)}</div>
+              <div class="am-meta"><span class="am-dot ${dot}"></span>${escapeHtml(status)}<span class="am-sync ${c.syncedToSheet ? '' : 'wait'}">· ${c.syncedToSheet ? 'Đã lên Sheet' : 'Chờ đẩy Sheet'}</span></div>
             </div>
-
-            <div class="grid grid-cols-3 gap-2 mt-2.5 pt-2.5 border-t border-gray-100 text-xs">
-              <div>
-                <span class="text-[10px] text-gray-400 block">Phí chấm PSA</span>
-                <span class="font-bold text-orange-600">${formatMoney(psaFee)}</span>
-              </div>
-              <div>
-                <span class="text-[10px] text-gray-400 block">Tiền công</span>
-                <span class="font-bold text-emerald-600">+${formatMoney(labor)}</span>
-              </div>
-              <div class="text-right">
-                <span class="text-[10px] text-gray-400 block">Tổng thu</span>
-                <span class="font-bold text-blue-600">${formatMoney(total)}</span>
-              </div>
+            <div class="am-side">
+              <div class="am-total">${formatMoney(psaFee + labor)}</div>
+              <div class="am-qty">×${qty}</div>
             </div>
-          </div>
-        `;
+          </div>`;
       }).join('');
     }
 
@@ -1162,6 +1242,8 @@ function jsonOut(obj) {
 
     loadState();
     renderAll();
+    setTimeout(() => syncFromSheet(false), 1500);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncFromSheet(false); });
   </script>
 </body>
 </html>
